@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# JuryFlow
 
-## Getting Started
+From scattered submissions to confident decisions.
+An intelligent operating system for competition evaluation.
 
-First, run the development server:
+> Status: Phase 1 (foundation). Layout, navigation and scoring logic are in place. Authentication, data and AI features are added in the next phases.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Overview
+
+JuryFlow is a judging and competition management platform for hackathons, innovation challenges and other multi-stage events. It has two main kinds of users:
+
+- Organizers manage the competition, submissions, judging rounds, judge assignments and final results.
+- Judges review only the projects assigned to them, score them against a rubric and record feedback.
+
+Built for the AWS "Amplify Your Ideas" hackathon.
+
+## Problem Statement
+
+Organizers and judges work across spreadsheets, project pages, GitHub, demo videos and separate scoring forms. Decisions are hard to trace and hard to compare.
+
+## Our Solution
+
+One connected workspace where every submission, judge, evaluation, round and decision is organized, with evidence-linked reviews, AI briefings for judges and score disagreement alerts.
+
+## Key Features (planned)
+
+- Multi-stage competitions with their own rubrics, deadlines and assignments
+- CSV import of submissions
+- Judge assignments with conflict-of-interest and recusal handling
+- Weighted scoring with drafts and revision history
+- AI submission briefings that separate claims, evidence and unknowns
+- Analytics: score distribution, disagreement alerts, rankings
+- Audit log of important changes
+
+## User Roles
+
+Super Admin, Organizer, Judge.
+
+## Technology Stack
+
+Next.js, TypeScript, Tailwind CSS, Lucide icons, Zod, AWS Amplify (hosting, auth, data, storage), Amazon Bedrock (AI briefings).
+
+## Project Structure
+
+```
+src/app/login            Login screen
+src/app/organizer/...    Organizer workspace pages
+src/app/judge/...        Judge workspace pages
+src/components/layout    Sidebar, page shell, headers
+src/lib/scoring.ts       Weighted score calculation
+src/lib/permissions.ts   Role permissions (UI helper only)
+src/types                Shared types
+tests/                   Unit tests
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Installation
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open http://localhost:3000
 
-## Learn More
+## Tests
 
-To learn more about Next.js, take a look at the following resources:
+```
+npm test
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Environment Variables
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+None yet. They are added with the backend in Phase 2.
 
-## Deploy on Vercel
+## Deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Deployed on AWS Amplify. See docs/PHASE-1-SETUP.md for the exact commands.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Security
+
+Role checks in the UI are only for convenience. Access to data is enforced on the backend with Amplify authorization rules (Phase 2 and 3).
+
+## Limitations
+
+Early development. Screens other than the layout and dashboards are placeholders.
+
+## Future Improvements
+
+PDF reports, email notifications, automated GitHub analysis, expertise-based judge assignment.
