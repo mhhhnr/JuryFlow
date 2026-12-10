@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { IconName, NavItem } from "./nav-items";
+import SignOutButton from "./SignOutButton";
 
 // Maps the icon names used in nav-items.ts to the actual icons.
 const icons: Record<IconName, LucideIcon> = {
@@ -103,9 +104,7 @@ export default function Sidebar({ workspaceLabel, items }: SidebarProps) {
         </nav>
 
         <div className="border-t border-navy-light px-6 py-4 text-sm">
-          <Link href="/login" className="text-slate-400 hover:text-white">
-            Sign out
-          </Link>
+          <SignOutButton />
         </div>
       </aside>
     </>

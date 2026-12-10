@@ -45,3 +45,5 @@ next-env.d.ts
 amplify.local.json
 .env*.local
 /.amplify/
+
+/amplify.local.json
