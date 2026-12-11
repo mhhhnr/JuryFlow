@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { ChevronLeft, FileUp, AlertCircle, CheckCircle } from "lucide-react";
 import type { DbCategory, DbCompetition } from "@/types";
-import { MAX_FILE_BYTES } from "@/lib/csv";
+import { MAX_FILE_BYTES, MAX_ROWS } from "@/lib/csv";
 import {
   validateCsvForImport,
   importSubmissions,
@@ -23,25 +23,32 @@ type Step = "upload" | "preview" | "done";
 const STATUS_STYLE: Record<ValidatedRow["status"], string> = {
   ok: "text-green-700 bg-green-50",
   duplicate_ref: "text-yellow-700 bg-yellow-50",
+  duplicate_row: "text-yellow-700 bg-yellow-50",
   unknown_category: "text-red-700 bg-red-50",
   missing_fields: "text-red-700 bg-red-50",
+  invalid_field: "text-red-700 bg-red-50",
 };
 
 const STATUS_LABEL: Record<ValidatedRow["status"], string> = {
   ok: "Ready",
   duplicate_ref: "Duplicate ref",
+  duplicate_row: "Duplicate",
   unknown_category: "Bad category",
   missing_fields: "Missing fields",
+  invalid_field: "Invalid value",
 };
+
+type ImportSummary = { imported: number; skipped: number; failed: number };
 
 export default function CsvImport({ competition, categories, onDone, onCancel }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>("upload");
   const [fileError, setFileError] = useState("");
+  const [csvText, setCsvText] = useState("");
   const [preview, setPreview] = useState<ValidatedRow[]>([]);
   const [isParsing, startParsing] = useTransition();
   const [isImporting, startImporting] = useTransition();
-  const [importResult, setImportResult] = useState<{ imported: number; skipped: number } | null>(null);
+  const [importResult, setImportResult] = useState<ImportSummary | null>(null);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -50,7 +57,9 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
 
     // Check size before reading.
     if (file.size > MAX_FILE_BYTES) {
-      setFileError(`File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum is ${MAX_FILE_BYTES / 1024 / 1024} MB.`);
+      setFileError(
+        `File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum is ${MAX_FILE_BYTES / 1024 / 1024} MB.`,
+      );
       return;
     }
 
@@ -62,6 +71,7 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
         setFileError(result.error);
         return;
       }
+      setCsvText(text);
       setPreview(result.rows);
       setStep("preview");
     });
@@ -69,12 +79,17 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
 
   async function handleConfirmImport() {
     startImporting(async () => {
-      const result = await importSubmissions(competition.id, preview);
+      // The file text is sent again and checked again on the server.
+      const result = await importSubmissions(competition.id, csvText);
       if (!result.ok) {
         setFileError(result.error);
         return;
       }
-      setImportResult({ imported: result.imported, skipped: result.skipped });
+      setImportResult({
+        imported: result.imported,
+        skipped: result.skipped,
+        failed: result.failed,
+      });
       setStep("done");
     });
   }
@@ -113,7 +128,7 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
               <a
                 href="/docs/sample-submissions.csv"
                 download="sample-submissions.csv"
-                className="text-brand hover:underline"
+                className="underline underline-offset-4 hover:text-slate-900"
               >
                 Download sample CSV
               </a>
@@ -123,21 +138,25 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
             <div className="text-sm text-slate-600">
               <p className="font-medium mb-1">Valid categories for this competition:</p>
               {categories.length === 0 ? (
-                <p className="text-amber-600">No categories set — add categories to the competition first.</p>
+                <p className="text-amber-600">
+                  No categories set - add categories to the competition first.
+                </p>
               ) : (
                 <ul className="list-disc list-inside space-y-0.5">
-                  {categories.map((c) => <li key={c.id}>{c.name}</li>)}
+                  {categories.map((c) => (
+                    <li key={c.id}>{c.name}</li>
+                  ))}
                 </ul>
               )}
             </div>
 
-            <label className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 p-8 hover:border-brand hover:bg-brand-soft transition-colors">
+            <label className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 p-8 hover:border-pink-deep hover:bg-pink-soft transition-colors">
               <FileUp size={28} className="text-slate-400" aria-hidden="true" />
               <span className="text-sm font-medium text-slate-700">
-                {isParsing ? "Parsing…" : "Click to choose a CSV file"}
+                {isParsing ? "Checking the file..." : "Click to choose a CSV file"}
               </span>
               <span className="text-xs text-slate-400">
-                Max {MAX_FILE_BYTES / 1024 / 1024} MB
+                Max {MAX_FILE_BYTES / 1024 / 1024} MB and {MAX_ROWS} rows
               </span>
               <input
                 ref={fileRef}
@@ -166,13 +185,18 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
                 <span className="font-medium text-green-700">{okCount} rows ready</span>
                 {errorCount > 0 && (
                   <span className="ml-2 font-medium text-red-600">
-                    · {errorCount} with errors (will be skipped)
+                    - {errorCount} with problems (will be skipped)
                   </span>
                 )}
               </p>
               <button
                 type="button"
-                onClick={() => { setStep("upload"); setPreview([]); setFileError(""); }}
+                onClick={() => {
+                  setStep("upload");
+                  setPreview([]);
+                  setCsvText("");
+                  setFileError("");
+                }}
                 className="text-sm text-slate-500 hover:text-slate-700 underline"
               >
                 Choose a different file
@@ -193,21 +217,24 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
                 </thead>
                 <tbody>
                   {preview.map((r) => (
-                    <tr
-                      key={r.rowIndex}
-                      className="border-b border-slate-100 last:border-0"
-                    >
+                    <tr key={r.rowIndex} className="border-b border-slate-100 last:border-0">
                       <td className="px-3 py-2 text-slate-400">{r.rowIndex}</td>
-                      <td className="px-3 py-2 text-slate-900">{r.row.title || <em className="text-slate-400">empty</em>}</td>
-                      <td className="px-3 py-2 text-slate-600">{r.row.team_name || "—"}</td>
-                      <td className="px-3 py-2 text-slate-600">{r.row.category || "—"}</td>
-                      <td className="px-3 py-2 font-mono text-xs text-slate-400">{r.row.imported_reference || "—"}</td>
+                      <td className="px-3 py-2 text-slate-900">
+                        {r.row.title || <em className="text-slate-400">empty</em>}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600">{r.row.team_name || "-"}</td>
+                      <td className="px-3 py-2 text-slate-600">{r.row.category || "-"}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-slate-400">
+                        {r.row.imported_reference || "-"}
+                      </td>
                       <td className="px-3 py-2">
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[r.status]}`}>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[r.status]}`}
+                        >
                           {STATUS_LABEL[r.status]}
                         </span>
                         {r.message && (
-                          <p className="mt-0.5 text-xs text-slate-400">{r.message}</p>
+                          <p className="mt-0.5 text-xs text-slate-500">{r.message}</p>
                         )}
                       </td>
                     </tr>
@@ -237,7 +264,7 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
                 disabled={okCount === 0 || isImporting}
                 className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-60"
               >
-                {isImporting ? "Importing…" : `Confirm import (${okCount} rows)`}
+                {isImporting ? "Importing..." : `Confirm import (${okCount} rows)`}
               </button>
             </div>
           </div>
@@ -248,19 +275,23 @@ export default function CsvImport({ competition, categories, onDone, onCancel }:
           <div className="space-y-4 text-center">
             <CheckCircle size={40} className="mx-auto text-green-600" aria-hidden="true" />
             <div>
-              <p className="text-lg font-semibold text-slate-900">
-                Import complete
-              </p>
+              <p className="text-lg font-semibold text-slate-900">Import complete</p>
               <p className="mt-1 text-sm text-slate-600">
                 <span className="font-medium text-green-700">
                   {importResult.imported} submissions imported.
                 </span>
                 {importResult.skipped > 0 && (
                   <span className="ml-1 text-slate-500">
-                    {importResult.skipped} skipped.
+                    {importResult.skipped} skipped because of problems.
                   </span>
                 )}
               </p>
+              {importResult.failed > 0 && (
+                <p className="mt-2 text-sm text-red-600">
+                  {importResult.failed} rows could not be saved. Upload the file again to
+                  retry them; rows that were already saved will be skipped as duplicates.
+                </p>
+              )}
             </div>
             <button
               type="button"
