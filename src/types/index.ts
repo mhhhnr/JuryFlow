@@ -118,6 +118,8 @@ export type DbTeamMember = {
   created_at: string;
 };
 
+export type SubmissionStatus = "DRAFT" | "SUBMITTED" | "WITHDRAWN" | "DISQUALIFIED";
+
 export type DbSubmission = {
   id: number;
   competition_id: number;
@@ -126,10 +128,18 @@ export type DbSubmission = {
   reference: string;
   title: string;
   description: string;
-  status: "DRAFT" | "SUBMITTED" | "WITHDRAWN" | "DISQUALIFIED";
+  status: SubmissionStatus;
   submitted_at: string | null;
   created_at: string;
   updated_at: string;
+  // Extended columns (added in migration 20261210190000)
+  problem_statement: string;
+  solution_description: string;
+  github_url: string;
+  live_demo_url: string;
+  demo_video_url: string;
+  article_url: string;
+  imported_reference: string;
 };
 
 export type DbAuditLog = {
