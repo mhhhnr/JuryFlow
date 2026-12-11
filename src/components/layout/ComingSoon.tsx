@@ -16,11 +16,13 @@ export default function ComingSoon({
   return (
     <>
       <PageHeader title={title} description={description} />
-      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-        <p className="font-medium text-slate-700">This screen is planned for {phase}.</p>
-        <p className="mt-1 text-sm text-slate-500">
-          The route and navigation are ready; the content connects to real data
-          once the backend is in place.
+      <div className="rounded-2xl border border-dashed border-pink-deep bg-white p-10 text-center">
+        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">
+          Coming in {phase}
+        </p>
+        <p className="mt-3 text-sm text-slate-600">
+          The page and its navigation are ready. The content connects to real
+          data once the backend for this part is in place.
         </p>
       </div>
     </>

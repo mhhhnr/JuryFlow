@@ -8,16 +8,18 @@ type WorkspaceShellProps = {
 };
 
 // Page frame shared by the organizer and judge workspaces:
-// navy sidebar on the left, light content area on the right.
+// quiet sidebar on the left, generous white space on the right.
 export default function WorkspaceShell({
   workspaceLabel,
   items,
   children,
 }: WorkspaceShellProps) {
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-screen flex-col bg-surface md:flex-row">
       <Sidebar workspaceLabel={workspaceLabel} items={items} />
-      <main className="flex-1 bg-surface p-4 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1 px-5 py-8 md:px-12 md:py-12">
+        <div className="mx-auto max-w-6xl">{children}</div>
+      </main>
     </div>
   );
 }

@@ -1,29 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { backend } from "@/lib/auth/client";
 
 export default function SignOutButton() {
-  const router = useRouter();
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   async function handleSignOut() {
-    setLoading(true);
-    await backend.auth.signOut();
-    // Clear the role cookie.
-    await fetch("/api/auth/session-role", { method: "DELETE" });
-    router.push("/login");
+    setBusy(true);
+
+    // Both steps are best effort: whatever happens, the user ends up on /login.
+    try {
+      await backend.auth.signOut();
+    } catch {
+      // ignore
+    }
+    try {
+      await fetch("/api/auth/session-role", { method: "DELETE" });
+    } catch {
+      // ignore
+    }
+
+    // A full page load, so no cached page from the signed-in session is reused.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
   }
 
   return (
     <button
       type="button"
       onClick={handleSignOut}
-      disabled={loading}
-      className="text-slate-400 hover:text-white disabled:opacity-60"
+      disabled={busy}
+      className="text-sm text-slate-600 underline-offset-4 hover:text-ink hover:underline disabled:opacity-60"
     >
-      {loading ? "Signing out…" : "Sign out"}
+      {busy ? "Signing out..." : "Sign out ↗"}
     </button>
   );
 }

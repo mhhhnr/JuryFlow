@@ -1,28 +1,55 @@
 @import "tailwindcss";
 
-/* JuryFlow design tokens: deep navy sidebar, light content area, indigo accent */
+/*
+  JuryFlow palette: warm off-white page, ink text, soft pastel pink accents.
+  The old names (brand, navy, surface) are kept so every existing page follows
+  the new look without being edited.
+*/
 @theme inline {
-  --color-navy: #0b1437;
-  --color-navy-light: #16224f;
-  --color-brand: #4f46e5;
-  --color-brand-dark: #4338ca;
-  --color-brand-soft: #eef2ff;
-  --color-surface: #f6f7fb;
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-danger: #dc2626;
+  --color-surface: #f7f7f3;
+  --color-ink: #2b2528;
+  --color-line: #e8e3df;
+  --color-pink: #f6cdd9;
+  --color-pink-soft: #fdeef2;
+  --color-pink-deep: #e7a4b8;
+
+  --color-brand: #2b2528;
+  --color-brand-dark: #121012;
+  --color-brand-soft: #fdeef2;
+  --color-navy: #2b2528;
+  --color-navy-light: #3d3539;
+
+  --color-success: #3f8f5f;
+  --color-warning: #b7791f;
+  --color-danger: #c0392b;
+
+  /* Warm greys instead of the default cool slate */
+  --color-slate-50: #f7f7f3;
+  --color-slate-100: #f1edea;
+  --color-slate-200: #e8e3df;
+  --color-slate-300: #d6cfd2;
+  --color-slate-400: #a39a9e;
+  --color-slate-500: #7a7074;
+  --color-slate-600: #5f565a;
+  --color-slate-700: #4a4246;
+  --color-slate-800: #382f33;
+  --color-slate-900: #2b2528;
 }
 
-/* System font stack: fast, no external font download needed at build time */
+/* System font stack: no external font download needed at build time */
 body {
   background: var(--color-surface);
-  color: #0f172a;
+  color: var(--color-ink);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     Helvetica, Arial, sans-serif;
 }
 
+::selection {
+  background: var(--color-pink);
+}
+
 /* Visible keyboard focus for accessibility */
 :focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
