@@ -1,16 +1,19 @@
 /**
- * Submission data helpers — server-only.
+ * Submission data helpers - server-only.
  * All queries run as the authenticated user (RLS enforced).
  */
 import type { DbSubmission, DbTeam, SubmissionStatus } from "@/types";
 import { getAuthDataClient } from "./client";
+import { buildSearchFilter, cleanSearchTerm } from "./search";
 
 export const PAGE_SIZE = 25;
 
+const STATUSES: SubmissionStatus[] = ["DRAFT", "SUBMITTED", "WITHDRAWN", "DISQUALIFIED"];
+
 export type SubmissionFilter = {
   competitionId: number;
-  page?: number;        // 1-based
-  search?: string;      // matches title OR team name via team join
+  page?: number; // 1-based
+  search?: string; // matches title, reference, imported reference or team name
   categoryId?: number | null;
   status?: SubmissionStatus | null;
 };
@@ -27,13 +30,29 @@ export async function listSubmissions(
   filter: SubmissionFilter,
 ): Promise<SubmissionPage> {
   const db = await getAuthDataClient();
-  const page = Math.max(1, filter.page ?? 1);
+  const page =
+    Number.isInteger(filter.page) && (filter.page as number) > 0
+      ? (filter.page as number)
+      : 1;
   const offset = (page - 1) * PAGE_SIZE;
   const empty = { rows: [], total: 0, page, pageCount: 0 };
   if (!db) return empty;
 
-  // Fetch all matching submissions (PostgREST doesn't support JOIN in select
-  // across tables, so we fetch team names separately after).
+  // Search runs in the database across ALL pages, not just the visible one.
+  // Team names live in another table, so find matching teams first.
+  const term = cleanSearchTerm(filter.search);
+  let orFilter = "";
+  if (term) {
+    const { data: matchedTeams } = await db
+      .from("teams")
+      .select("id")
+      .eq("competition_id", filter.competitionId)
+      .ilike("name", `%${term}%`)
+      .limit(200);
+    const ids = ((matchedTeams ?? []) as { id: number }[]).map((t) => t.id);
+    orFilter = buildSearchFilter(term, ids);
+  }
+
   let query = db
     .from("submissions")
     .select("*", { count: "exact" })
@@ -42,10 +61,16 @@ export async function listSubmissions(
     .range(offset, offset + PAGE_SIZE - 1);
 
   if (filter.categoryId != null) query = query.eq("category_id", filter.categoryId);
-  if (filter.status) query = query.eq("status", filter.status);
+  if (filter.status && STATUSES.includes(filter.status)) {
+    query = query.eq("status", filter.status);
+  }
+  if (orFilter) query = query.or(orFilter);
 
   const { data, count, error } = await query;
-  if (error || !data) return empty;
+  if (error || !data) {
+    if (error) console.error("listSubmissions failed:", error);
+    return empty;
+  }
 
   const subs = data as DbSubmission[];
   const total = count ?? 0;
@@ -54,10 +79,7 @@ export async function listSubmissions(
   const teamIds = [...new Set(subs.map((s) => s.team_id).filter(Boolean))] as number[];
   const teamsById: Map<number, string> = new Map();
   if (teamIds.length > 0) {
-    const { data: teams } = await db
-      .from("teams")
-      .select("id,name")
-      .in("id", teamIds);
+    const { data: teams } = await db.from("teams").select("id,name").in("id", teamIds);
     if (teams) {
       (teams as { id: number; name: string }[]).forEach((t) =>
         teamsById.set(t.id, t.name),
@@ -69,10 +91,7 @@ export async function listSubmissions(
   const catIds = [...new Set(subs.map((s) => s.category_id).filter(Boolean))] as number[];
   const catsById: Map<number, string> = new Map();
   if (catIds.length > 0) {
-    const { data: cats } = await db
-      .from("categories")
-      .select("id,name")
-      .in("id", catIds);
+    const { data: cats } = await db.from("categories").select("id,name").in("id", catIds);
     if (cats) {
       (cats as { id: number; name: string }[]).forEach((c) =>
         catsById.set(c.id, c.name),
@@ -80,22 +99,14 @@ export async function listSubmissions(
     }
   }
 
-  // Apply search filter client-side on this page (title + team name + imported_reference).
-  let rows = subs.map((s) => ({
+  const rows = subs.map((s) => ({
     ...s,
+    // Older or hand-made rows can have empty text columns; never leave them null.
+    title: s.title ?? "",
+    imported_reference: s.imported_reference ?? "",
     team_name: s.team_id ? (teamsById.get(s.team_id) ?? null) : null,
     category_name: s.category_id ? (catsById.get(s.category_id) ?? null) : null,
   }));
-
-  if (filter.search?.trim()) {
-    const q = filter.search.trim().toLowerCase();
-    rows = rows.filter(
-      (r) =>
-        r.title.toLowerCase().includes(q) ||
-        (r.team_name?.toLowerCase() ?? "").includes(q) ||
-        r.imported_reference.toLowerCase().includes(q),
-    );
-  }
 
   return {
     rows,
@@ -147,7 +158,9 @@ export async function getExistingImportedRefs(
     .neq("imported_reference", "");
   if (!data) return new Set();
   return new Set(
-    (data as { imported_reference: string }[]).map((r) => r.imported_reference),
+    (data as { imported_reference: string | null }[])
+      .map((r) => r.imported_reference ?? "")
+      .filter((r) => r !== ""),
   );
 }
 
